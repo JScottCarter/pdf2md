@@ -1,0 +1,4 @@
+# Deep mode and Office files (.pptx, .docx, .xlsx). Installs PyTorch, a few GB.
+docling>=2.150
+pymupdf>=2.2
+pyspellchecker>=0.9

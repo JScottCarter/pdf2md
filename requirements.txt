@@ -1,0 +1,7 @@
+# Fast mode: text PDFs, OCR for scanned pages, MCP server
+pymupdf4llm>=2.2
+pymupdf-layout>=2.2
+rapidocr>=3.10
+onnxruntime>=1.32
+pyspellchecker>=0.9
+mcp>=2.0

@@ -1,0 +1,23 @@
+# Converted documents never belong in the repo
+*.pdf
+*.pptx
+*.docx
+*.xlsx
+*.md
+!README.md
+!skill/SKILL.md
+*_images/
+pdf2md-out/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+venv-deep/
+
+# Local config and secrets
+.env
+.env.*
+.claude/
+*.local.json
