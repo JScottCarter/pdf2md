@@ -1,4 +1,7 @@
 # Deep mode and Office files (.pptx, .docx, .xlsx). Installs PyTorch, a few GB.
 docling>=2.150
+# 7.28.0 is blocked by Windows Smart App Control (seen 2026-12). Raise this
+# pin once a newer build loads.
+docling-parse<7.28
 pymupdf>=2.2
 pyspellchecker>=0.9
