@@ -9,10 +9,26 @@ the CPU, then let the agent grep or read only the parts it needs.
 ```
 > pdf2md report.pdf
 ok      37 pp  ~ 28,221 tok    10.5s  C:\docs\report.md
+      saves up to ~58,016 tok of page images vs sending the PDF to Claude
       restored 8 line-break hyphens
 ```
 
-The Markdown goes to disk. Only that summary line reaches the model.
+The Markdown goes to disk. Only that summary reaches the model.
+
+## Example
+
+[examples/first-research-paper](examples/first-research-paper) is a real,
+unedited conversion of a 10-page two-column journal article, in both fast and
+deep mode, with the flaws left in.
+
+| | |
+|---|---|
+| Conversion time | 2.7 s fast, 20 s deep, CPU only |
+| Markdown size | about 9,000 tokens |
+| Sending the same PDF to Claude | up to about 24,700 tokens (text plus page images) |
+| Saved per full read | up to about 15,700 tokens, roughly 64% |
+
+Token figures are estimates. The example page shows how they are derived.
 
 ## What it does
 
@@ -32,6 +48,9 @@ The Markdown goes to disk. Only that summary line reaches the model.
   - words split by narrow table columns (`Ver-<br>sion` to `Version`)
   - table-of-contents rows full of dot leaders, turned into a compact list
   - check and cross icons misread as struck-through letters
+  - small-caps headings with scrambled case (`COnTInue WITH DRaFTS`)
+- **Token estimate.** Each PDF's summary shows how many page-image tokens you
+  avoid by not sending the PDF to the model.
 - **Batch friendly.** Files, folders and globs in one call. Large PDFs are
   split across worker processes. Up-to-date outputs are skipped.
 - **Agent integration.** A Claude Code skill and an MCP server, both of which
@@ -140,3 +159,6 @@ own terms, which you should review before any commercial use:
 - PyMuPDF Layout: its own license terms, see the package
 - Docling: MIT
 - RapidOCR: Apache-2.0
+
+The converted article under `examples/` is CC BY-NC, not MIT. See the notice
+in that folder.

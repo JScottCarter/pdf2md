@@ -21,3 +21,6 @@ venv-deep/
 .env.*
 .claude/
 *.local.json
+
+# Published example output (CC BY-NC source, see examples/)
+!examples/**/*.md

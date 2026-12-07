@@ -27,6 +27,8 @@ DEEP_PY = HOME / "venv-deep" / ("Scripts/python.exe" if os.name == "nt" else "bi
 CHUNK_MIN_PAGES = 40  # split a single PDF across workers at or above this size
 CHUNK_SIZE = 20
 OCR_DPI = 300
+# Anthropic's PDF docs: each page image uses at most 1,568 visual tokens.
+PDF_IMAGE_TOKENS_PER_PAGE = 1568
 OFFICE_EXT = {".pptx", ".docx", ".xlsx"}  # always converted by Docling
 ALL_EXT = OFFICE_EXT | {".pdf"}
 
@@ -320,6 +322,34 @@ def repair_hyphens(pdf: Path, pages: list[int] | None, md: str) -> tuple[str, in
     return md, fixed
 
 
+def fix_smallcaps_headings(md: str) -> tuple[str, int]:
+    """Headings set in small caps come out with scrambled case
+    ("3. COnTInue WITH DRaFTS"). Detect that pattern and uppercase the line.
+    Ordinary camelCase ("JavaScript", "XMLView") is left alone: the tell is a
+    word that ends in capitals after a lowercase letter ("DRaFTS", "anD")."""
+    import re
+
+    fixed = 0
+    out = []
+    for line in md.splitlines():
+        m = re.match(r"^(#{1,6} +)(.*)$", line)
+        if m and "`" not in line:
+            words = [w for w in re.findall(r"[A-Za-z]+", m.group(2)) if len(w) > 1]
+            weird = [w for w in words if not (w.isupper() or w.islower() or w[1:].islower())]
+            tail_caps = [w for w in weird if re.search(r"[a-z][A-Z]+$", w)]
+            flips = max((len(re.findall(r"[a-z][A-Z]", w)) for w in weird), default=0)
+            # a normally capitalized long word ("Landmark") never appears in a
+            # small-caps heading, so its presence means ordinary mixed case
+            normal = any(len(w) >= 4 and w[0].isupper() and w[1:].islower() for w in words)
+            if tail_caps and words and not normal and (
+                (len(weird) >= 2 and len(weird) / len(words) >= 0.4) or flips >= 3
+            ):
+                line = m.group(1) + m.group(2).upper()
+                fixed += 1
+        out.append(line)
+    return "\n".join(out), fixed
+
+
 def cleanup(md: str) -> tuple[str, dict]:
     """Fix two converter artifacts in fast-mode output.
 
@@ -363,6 +393,7 @@ def cleanup(md: str) -> tuple[str, dict]:
 
     md = re.sub(r"(?<!~)~~(?:<u>)?([^~\s])(?:</u>)?~~(?!~)", unstrike, md)
     md, stats["cell_hyphens"] = _fix_cell_hyphens(md)
+    md, stats["smallcaps_headings"] = fix_smallcaps_headings(md)
     return md, stats
 
 
@@ -452,6 +483,9 @@ def convert_all(args, pdfs: list[Path]) -> list[dict]:
             total = page_count(pdf)
             pages = parse_pages(args.pages, total)
             rec["pages"] = len(pages) if pages else total
+            # Sent to Claude as a PDF, every page also costs a page image
+            # (at most 1,568 tokens each) on top of its text.
+            rec["pdf_image_tokens_max"] = rec["pages"] * PDF_IMAGE_TOKENS_PER_PAGE
             jobs[pdf] = {"md": md, "pages": pages, "total": total, "t0": time.time()}
         except Exception as e:  # noqa: BLE001
             rec.update(status="error", note=f"{type(e).__name__}: {e}")
@@ -462,6 +496,9 @@ def convert_all(args, pdfs: list[Path]) -> list[dict]:
 
             def produce(pdf=pdf, job=job) -> str:
                 text = _deep(str(pdf), job["pages"], args.ocr)
+                text, n = fix_smallcaps_headings(text)
+                if n:
+                    results[pdf]["smallcaps_headings"] = n
                 if not args.no_hyphen_fix:
                     try:
                         text, n = repair_hyphens(pdf, job["pages"], text)
@@ -617,6 +654,10 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"ok    {r.get('pages', '-'):>4} pp  ~{r['approx_tokens']:>7,} tok  {secs}  {r['markdown']}")
             else:
                 print(f"{r['status']:<5} {r['pdf']}")
+            if r["status"] == "ok" and r.get("pdf_image_tokens_max"):
+                print(f"      saves up to ~{r['pdf_image_tokens_max']:,} tok of page images vs sending the PDF to Claude")
+            if r.get("smallcaps_headings"):
+                print(f"      normalized {r['smallcaps_headings']} small-caps headings")
             if r.get("toc_rows"):
                 print(f"      compacted {r['toc_rows']} table-of-contents rows")
             if r.get("icons"):
