@@ -69,8 +69,12 @@ cd pdf2md
 .\setup.ps1 -Deep -Skill -Mcp # also wire it into Claude Code
 ```
 
-The virtual environments are created in `%LOCALAPPDATA%\pdf2md`, outside the
-repo. Set `PDF2MD_HOME` to put them somewhere else.
+The virtual environments and uv's Python are created in `%USERPROFILE%\.pdf2md`,
+outside the repo. Set `PDF2MD_HOME` to put them somewhere else, but not under
+AppData: Windows gives Store-packaged apps (the Claude desktop app is one) a
+private copy of AppData, so an environment created there from inside such an
+app does not exist for any other program, and the MCP server fails to start
+with "The system cannot find the path specified."
 
 ## Use
 
@@ -104,7 +108,7 @@ the token estimate, and then read or grep the Markdown.
 by hand:
 
 ```powershell
-claude mcp add --scope user pdf2md -- "$env:LOCALAPPDATA\pdf2md\venv\Scripts\python.exe" "C:\path\to\pdf2md\mcp_server.py"
+claude mcp add --scope user pdf2md -- "$env:USERPROFILE\.pdf2md\venv\Scripts\python.exe" "C:\path\to\pdf2md\mcp_server.py"
 ```
 
 ## Performance

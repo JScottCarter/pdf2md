@@ -19,10 +19,19 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
 # Where the virtual environments live. Override with PDF2MD_HOME.
-HOME = Path(
-    os.environ.get("PDF2MD_HOME")
-    or Path(os.environ.get("LOCALAPPDATA", Path.home() / ".local" / "share")) / "pdf2md"
-)
+# Not under AppData: Windows gives Store-packaged apps a private copy of
+# AppData, so environments created there are invisible to every other app.
+def _home() -> Path:
+    if os.environ.get("PDF2MD_HOME"):
+        return Path(os.environ["PDF2MD_HOME"])
+    new = Path.home() / ".pdf2md"
+    old = Path(os.environ.get("LOCALAPPDATA", "")) / "pdf2md"
+    if not new.exists() and os.environ.get("LOCALAPPDATA") and old.exists():
+        return old  # installs made before the move
+    return new
+
+
+HOME = _home()
 DEEP_PY = HOME / "venv-deep" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 CHUNK_MIN_PAGES = 40  # split a single PDF across workers at or above this size
 CHUNK_SIZE = 20

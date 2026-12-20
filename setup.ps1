@@ -17,7 +17,7 @@ $ErrorActionPreference = 'Stop'
 
 $repo = $PSScriptRoot
 $home2 = $env:PDF2MD_HOME
-if (-not $home2) { $home2 = Join-Path $env:LOCALAPPDATA 'pdf2md' }
+if (-not $home2) { $home2 = Join-Path $env:USERPROFILE '.pdf2md' }
 
 # --- find uv -----------------------------------------------------------------
 $uv = (Get-Command uv -ErrorAction SilentlyContinue).Source
@@ -30,10 +30,27 @@ if (-not $uv) {
     exit 1
 }
 
+# --- Python ------------------------------------------------------------------
+# Keep uv's Python beside the environments, not in AppData. Windows gives
+# Store-packaged apps (the Claude desktop app, for one) a private copy of
+# AppData, so anything created there is invisible to every other program.
+$pyDir = Join-Path $home2 'python'
+function Find-BasePython {
+    Get-ChildItem $pyDir -Directory -Filter 'cpython-3.12*' -ErrorAction SilentlyContinue |
+        ForEach-Object { Join-Path $_.FullName 'python.exe' } |
+        Where-Object { Test-Path $_ } | Select-Object -First 1
+}
+$basePy = Find-BasePython
+if (-not $basePy) {
+    & $uv python install 3.12 --install-dir $pyDir --no-bin
+    $basePy = Find-BasePython
+}
+if (-not $basePy) { throw "Python 3.12 could not be installed to $pyDir" }
+
 function New-Env([string]$name, [string]$requirements) {
     $venv = Join-Path $home2 $name
     $py = Join-Path $venv 'Scripts\python.exe'
-    if (-not (Test-Path $py)) { & $uv venv $venv --python 3.12 }
+    if (-not (Test-Path $py)) { & $uv venv $venv --python $basePy }
     & $uv pip install --python $py -r (Join-Path $repo $requirements)
     if ($LASTEXITCODE -ne 0) { throw "package install failed for $name" }
     return $py
@@ -64,6 +81,7 @@ if ($Mcp) {
     if (-not $claude) {
         Write-Host 'Claude Code CLI not found; skipping MCP registration.' -ForegroundColor Yellow
     } else {
+        & $claude mcp remove --scope user pdf2md 2>$null | Out-Null
         & $claude mcp add --scope user pdf2md -- $py (Join-Path $repo 'mcp_server.py')
     }
 }
